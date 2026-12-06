@@ -18,6 +18,7 @@ process TIGER_TIGER {
 
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
+    def args = task.ext.args ?: ''
     """
     pfam_source="${tigerdb}/Pfam-A.hmm"
     if [[ ! -f "\$pfam_source" ]]; then
@@ -52,17 +53,13 @@ process TIGER_TIGER {
     ### begin perl scripts
 
     # Run islander
-    perl ../tiger_task/TIGER-TIGER2.1/bin/islander.pl -verbose -tax B -cpu ${task.cpus} genome.fa
+    perl ../tiger_task/TIGER-TIGER2.1/bin/islander.pl -tax B -cpu ${task.cpus} genome.fa > islander.log 2>&1
 
     # Run tiger
-    perl ../tiger_task/TIGER-TIGER2.1/bin/tiger.pl -verbose \\
-        -db ${blastdb} \\
-        -fasta genome.fa \\
-        -cpu ${task.cpus} \\
-        -outDir ${prefix}
+    perl ../tiger_task/TIGER-TIGER2.1/bin/tiger.pl -db ${blastdb} -fasta genome.fa -cpu ${task.cpus} -outDir ${prefix} ${args} > tiger.log 2>&1
 
     # Run typing
-    perl ../tiger_task/TIGER-TIGER2.1/bin/typing.pl genome.island.nonoverlap.gff
+    perl ../tiger_task/TIGER-TIGER2.1/bin/typing.pl genome.island.nonoverlap.gff > typing.log 2>&1
 
     # Run resolve
     perl ../tiger_task/TIGER-TIGER2.1/bin/resolve.pl mixed lenient
