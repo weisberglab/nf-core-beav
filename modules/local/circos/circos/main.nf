@@ -19,6 +19,7 @@ process CIRCOS_CIRCOS {
 
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
+    def args = task.ext.args ?: ''
     """
     python - <<'PYCODE'
 
@@ -235,6 +236,10 @@ process CIRCOS_CIRCOS {
                         beav_track.genomic_features([feature], fc="dodgerblue")
                     elif gene_type == "RE":
                         beav_track.genomic_features([feature], fc="crimson")
+                    elif gene_type == "SP":
+                        beav_track.genomic_features([feature], fc="mediumpurple")
+                    elif gene_type == "IIG":
+                        beav_track.genomic_features([feature], fc="darkgoldenrod")
 
                 elif feature.type == "mobile_element":
                         if 'mobile_element_type' in feature.qualifiers.keys():
@@ -329,8 +334,10 @@ process CIRCOS_CIRCOS {
                 Patch(color="royalblue", label="Prophages"),
                 Patch(color="turquoise", label="ICEs"),
                 Patch(color="forestgreen", label="Metabolite Clusters"),
-                Patch(color="dodgerblue", label="Methyltransferases (MT)"),
-                Patch(color="crimson", label="Restriction Enzymes (RE)"),
+                Patch(color="dodgerblue", label="Methyltransferases"),
+                Patch(color="crimson", label="Restriction Enzymes"),
+                Patch(color="mediumpurple", label="Specificity Proteins"),
+                Patch(color="darkgoldenrod", label="Type IIG Enzymes"),
                 Line2D([], [], color="olive", label="Positive GC Skew", marker="^", ms=6, ls="None"),
                 Line2D([], [], color="purple", label="Negative GC Skew", marker="v", ms=6, ls="None"),
                 Line2D([], [], color="yellowgreen", label="rRNA", marker="_", ms=6, ls="None"),
