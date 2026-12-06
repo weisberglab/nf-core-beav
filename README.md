@@ -64,7 +64,7 @@ Step 2: Set nextflow and environment variables. Open the 'nextflow.config' file 
     beav_dir: directory where databases are stored (default: ./beav_dir)
     bakta_db: directory where your bakta database is stored, if already downloaded (default: auto downloads to ./beav_dir)
     antismash_db: directory where your antiSMASH database is stored, if already downloaded (default: auto downloads to ./beav_dir)
-    tiger_blast_db: location of a fasta file containing BLAST database information for TIGER to confirm ICE insertions (required, NO DEFAULT)
+    tiger_blast_db: path to an existing, indexed BLAST+ nucleotide database prefix/reference FASTA for TIGER (optional; TIGER is skipped when omitted)
     operon_email: an email for operon mapper results to be sent to (default: none)
     agro/agrobacterium: a flag that runs the agrobacterium specific pipeline (default: false)
 
@@ -91,7 +91,7 @@ For more details and further functionality, please refer to the [usage documenta
 
 ## Pipeline output
 
-The pipeline outputs to the --outdir \[out/path/meta_id/\], and provides a circos plot in pdf/png formats, as well as the annotated faa, ffn, and gbk files, and a summary of annotations in an html file. If the --agrobacterium/--agro pipeline was run, there will also be a circos plot of oncogenes in pdf/png formats.
+The pipeline outputs to the --outdir [out/path/meta_id/], and provides a circos plot in pdf/png formats, as well as the annotated faa, ffn, and gbk files, and a summary of annotations in an html file. If the --agrobacterium/--agro pipeline was run, there will also be a circos plot of oncogenes in pdf/png formats.
 
 To see the results of an example test run with a full size dataset refer to the [results](https://nf-co.re/beav/results) tab on the nf-core website pipeline page.
 For more details about the output files and reports, please refer to the
@@ -99,9 +99,11 @@ For more details about the output files and reports, please refer to the
 
 ## Features
 
-Main Pipeline
+#### _Bakta Annotation_
 
 BAKTA: Automatic download of Bakta database (light/full) and Bakta annotation, and automatically skip Bakta on input files detected to already be annotated by Bakta
+
+#### _Other Annotation Programs_
 
 ANTISMASH: Automatic download of AntiSMASH database and AntiSMASH annotation
 
@@ -130,7 +132,7 @@ PHISPY: Annotation of prophages
 CIRCOS: Create a circular plot with all annotated elements
 
 
-Agro-specific Pipeline (Optional)
+#### _Agro-specific Pipeline (Optional)_
 
 FASTANI: Whole genome ANI computation
 
@@ -139,6 +141,16 @@ FUZZNUC: Annotation of tra/vir box
 NHMMER: Annotation of T-DNA borders and Overdrive
 
 IDENTIFY_TI_RI_PLASMIDS: Identify and classify Ti and Ri plasmids and contigs
+
+## Bacass Handoff
+
+[nf-core/bacass](https://github.com/nf-core/bacass) is a bacterial assembly pipeline with some annotation by Prokka or Bakta. BEAV skips Bakta annotation for sequence files that have already been annotated by Bakta and immediately progresses to other annotation programs. 
+
+We recommend selecting Bakta as the annotator when running Bacass if the output will go to BEAV. 
+
+## Known Issues
+
+[sandialabs/TIGER](https://github.com/sandialabs/TIGER) runs Prokka internally, which is removed via a [patch file](https://github.com/weisberglab/beavDB/blob/main/tiger.patch2) found in [weisberglab/beavDB](https://github.com/weisberglab/beavDB). 
 
 ## Credits
 
