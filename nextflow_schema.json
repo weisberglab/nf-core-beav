@@ -113,12 +113,6 @@
                     "default": false,
                     "description": "Publish emitted intermediate files under the intermediates directory."
                 },
-                "publish_intermediate_files": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Legacy alias for verbose_output.",
-                    "hidden": true
-                },
                 "email_on_fail": {
                     "type": "string",
                     "description": "Email address for completion summary, only when pipeline fails.",
