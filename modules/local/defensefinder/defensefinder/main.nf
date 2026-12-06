@@ -4,15 +4,15 @@ process DEFENSEFINDER_DEFENSEFINDER {
 
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
-        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/1d/1d9f21eaec6d6273b80db8ab82bba360ddfe6fdc647d44814032323f671496bd/data'
-        : 'community.wave.seqera.io/library/defense-finder_python:9760d1f62683751b'}"
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/ee/ee94a112dfef91a559e0dd36a883ada3bce3782b62c12665d369f049c5614d39/data'
+        : 'community.wave.seqera.io/library/python_defense-finder_macsyfinder:f0675cd48b82dd0d'}"
 
     input:
     tuple val(meta), path(faa)
     path(db)
 
     output:
-    tuple val(meta), path("${prefix}_defense_finder_genes.tsv"), emit: tsv
+    tuple val(meta), path("${prefix}_defense_finder_genes.tsv"), emit: tsv, optional: true
     tuple val("${task.process}"), val('defensefinder'), eval("defense-finder --version 2>&1 | head -n 1"), topic: versions, emit: versions_defensefinder
 
     script:
@@ -23,11 +23,21 @@ process DEFENSEFINDER_DEFENSEFINDER {
 
     export OUTDIR=\$PWD/output
 
-    defense-finder run --db-type ordered_replicon \\
+    if defense-finder run --skip-model-version-check --db-type ordered_replicon \\
                        --out-dir \$OUTDIR \\
                        --models-dir ${db} \\
-                       ${faa}
-                       
+                       ${faa} > defense-finder.log 2>&1; then
+        cat defense-finder.log
+    else
+        status=\$?
+        cat defense-finder.log >&2
+        if grep -Eqi 'You reach the maximum number of request per hour to github|API rate limit exceeded' defense-finder.log; then
+            echo "WARNING: Ignoring DefenseFinder GitHub rate-limit failure for ${meta.id}; no DefenseFinder result will be emitted." >&2
+            exit 0
+        fi
+        exit \$status
+    fi
+
     mv \$OUTDIR/${prefix}_defense_finder_genes.tsv .
     """
 

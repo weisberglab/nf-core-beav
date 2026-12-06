@@ -5,4 +5,6 @@ channels:
   - bioconda
 dependencies:
   - conda-forge::python==3.12
-  - bioconda::defense-finder=2.0.1
+  - bioconda::defense-finder=3.0.0
+  - bioconda::macsyfinder=2.1.4
+
