@@ -33,7 +33,6 @@ workflow NFCORE_BEAV {
     input // channel: input read in from --input
 
     main:
-
     //
     // WORKFLOW: Run pipeline
     //

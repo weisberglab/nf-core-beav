@@ -14,12 +14,26 @@ process TIGER_TIGER {
 
     output:
     tuple val(meta), path("${prefix}_TIGER2_final.table.out") , emit: table
-    tuple val("${task.process}"), val('tiger2'), eval("perl ../${tigerdb}/bin/tiger.pl -version 2>&1 | head -n 1"), emit: versions_tiger, topic: versions
+    tuple val("${task.process}"), val('tiger'), eval("perl tiger_task/TIGER-TIGER2.1/bin/tiger.pl -version 2>&1 | head -n 1"), emit: versions_tiger, topic: versions
 
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
     """
-    ### Prepare inputs n stuff
+    pfam_source="${tigerdb}/Pfam-A.hmm"
+    if [[ ! -f "\$pfam_source" ]]; then
+        pfam_source="${tigerdb}/TIGER-TIGER2.1/db/Pfam-A.hmm"
+    fi
+
+    if [[ ! -f "\$pfam_source" ]]; then
+        echo "Pfam-A.hmm is missing from ${tigerdb}; install the TIGER database before running TIGER." >&2
+        exit 1
+    fi
+
+    # Give each task a private TIGER tree; the shared database remains read-only.
+    mkdir -p tiger_task/TIGER-TIGER2.1
+    cp -a "${tigerdb}/TIGER-TIGER2.1/." tiger_task/TIGER-TIGER2.1/
+    rm -f tiger_task/TIGER-TIGER2.1/db/Pfam-A.hmm
+    ln -s "\$(realpath "\$pfam_source")" tiger_task/TIGER-TIGER2.1/db/Pfam-A.hmm
 
     if [[ -f "${prefix}.gff" ]]; then
         cp ${prefix}.gff ${prefix}.gff3
@@ -38,23 +52,23 @@ process TIGER_TIGER {
     ### begin perl scripts
 
     # Run islander
-    perl ../${tigerdb}/bin/islander.pl -verbose -tax B -cpu ${task.cpus} genome.fa
+    perl ../tiger_task/TIGER-TIGER2.1/bin/islander.pl -verbose -tax B -cpu ${task.cpus} genome.fa
 
     # Run tiger
-    perl ../${tigerdb}/bin/tiger.pl -verbose \\
+    perl ../tiger_task/TIGER-TIGER2.1/bin/tiger.pl -verbose \\
         -db ${blastdb} \\
         -fasta genome.fa \\
         -cpu ${task.cpus} \\
         -outDir ${prefix}
 
     # Run typing
-    perl ../${tigerdb}/bin/typing.pl genome.island.nonoverlap.gff
+    perl ../tiger_task/TIGER-TIGER2.1/bin/typing.pl genome.island.nonoverlap.gff
 
     # Run resolve
-    perl ../${tigerdb}/bin/resolve.pl mixed lenient
+    perl ../tiger_task/TIGER-TIGER2.1/bin/resolve.pl mixed lenient
 
     # Run final typing
-    perl ../${tigerdb}/bin/typing.pl resolve3.gff
+    perl ../tiger_task/TIGER-TIGER2.1/bin/typing.pl resolve3.gff
 
     echo "Onto parsing output."
 
@@ -145,20 +159,10 @@ process TIGER_TIGER {
 
     echo "Printing final table:"
     cat ${prefix}_TIGER2_final.table.out
-
-    cat <<-END_VERSIONS > versions.yml
-    ${task.process}:
-        tiger: \$(perl ../${tigerdb}/bin/tiger.pl -version 2>&1 | head -n 1)
-    END_VERSIONS
     """
 
     stub:
     """
     touch ${prefix}_TIGER2_final.table.out
-
-    cat <<-END_VERSIONS > versions.yml
-    ${task.process}:
-        tiger: \$(perl ../${tigerdb}/bin/tiger.pl -version 2>&1 | head -n 1)
-    END_VERSIONS
     """
 }

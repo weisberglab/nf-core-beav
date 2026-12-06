@@ -1,34 +1,52 @@
 process TIGER_CLONETIGER{
     
-    publishDir "${params.beav_dir}", mode: 'copy'
-
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
-        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/42/428eaf918f63e696914ec3236735092b18b0f0c128da16a5cc7ae67dd0b1f44c/data'
-        : 'community.wave.seqera.io/library/curl_gcc_patch:3dd8a0cb75380c43'}"
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/0e/0ef0f5d4869698ace59dd7fec970ceb94c4f8751bb87eccafd29ca0883abbf52/data'
+        : 'community.wave.seqera.io/library/curl_gcc_gzip_patch_tar:2526145e1fb00316'}"
 
     input:
     path(patch)
+    val(signal)
 
     output:
     path("TIGER-TIGER2.1"), emit: tiger
+    path("Pfam-A.hmm"), emit: pfam, optional: true
+    tuple val("${task.process}"), val('tiger'), eval("perl TIGER-TIGER2.1/bin/tiger.pl -version 2>&1 | head -n 1"), emit: versions_tiger, topic: versions
 
     script:
     """
-    # Clone and patch tiger
-    curl -v -L -O https://github.com/sandialabs/TIGER/archive/refs/tags/TIGER2.1.tar.gz
-    tar xzf TIGER2.1.tar.gz --exclude 'TIGER-TIGER2.1/db/Pfam-A.hmm' --exclude 'TIGER-TIGER2.1/bin/aragorn1.2*' --exclude 'TIGER-TIGER2.1/bin/aragorn1.1' --exclude 'TIGER-TIGER2.1/bin/hmmsearch' --exclude 'TIGER-TIGER2.1/bin/pfscan'
-    gcc -O3 -ffast-math -finline-functions -o TIGER-TIGER2.1/bin/aragorn1.1 TIGER-TIGER2.1/bin/aragorn1.1.6.c
-    rm -f TIGER2.1.tar.gz
+    # TIGER 2.1 specifically
+    if [[ ! -f "${params.beav_dir}/tiger/TIGER-TIGER2.1/README.md" ]]; then
+        curl -sSLO https://github.com/sandialabs/TIGER/archive/refs/tags/TIGER2.1.tar.gz
+        tar xzf TIGER2.1.tar.gz --exclude 'TIGER-TIGER2.1/db/Pfam-A.hmm' --exclude 'TIGER-TIGER2.1/bin/aragorn1.2*' --exclude 'TIGER-TIGER2.1/bin/aragorn1.1' --exclude 'TIGER-TIGER2.1/bin/hmmsearch' --exclude 'TIGER-TIGER2.1/bin/pfscan'
+        gcc -O3 -ffast-math -finline-functions -o TIGER-TIGER2.1/bin/aragorn1.1 TIGER-TIGER2.1/bin/aragorn1.1.6.c
+        rm -f TIGER2.1.tar.gz
+    fi
 
-    curl -L "https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam25.0/Pfam-A.hmm.gz" -o "TIGER-TIGER2.1/db/Pfam-A.hmm.gz"
-    gunzip TIGER-TIGER2.1/db/Pfam-A.hmm.gz
-    rm -f TIGER-TIGER2.1/db/Pfam-A.hmm.gz
+    # specific Pfam-A release
+    if [[ ! -f "${params.beav_dir}/tiger/Pfam-A.hmm" ]]; then
+        echo "Missing Pfam-A.hmm database. This may take some time to download. Please do not move the file from ${params.beav_dir}/tiger/Pfam-A.hmm after it is published. This is to prevent redownload of itself in case TIGER2.1 needs to redownload."
+        curl -sSLO "https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam25.0/Pfam-A.hmm.gz"
+        gunzip "Pfam-A.hmm.gz"
+        rm -f "Pfam-A.hmm.gz"
+    fi
 
+    # patch for many broken perl commands
     patch -p0 --batch < ${patch}
 
-    find TIGER-TIGER2.1/bin -name "*.pl" -type f -exec sed -i.bak -E 's/&>\\s*([^\\s]+)/> \\1/g' {} +    
-
+    shopt -s globstar nullglob
+    for file in TIGER-TIGER2.1/bin/*.pl; do
+        if [ -f "\$file" ]; then
+            sed -i.bak -E 's/&>\\s*([^\\s]+)/> \\1/g' "\$file"
+            echo "\$file"
+        fi
+    done
     chmod +x TIGER-TIGER2.1/bin/*pl
+    """
+
+    stub:
+    """
+    mkdir -p TIGER-TIGER2.1
     """
 }
