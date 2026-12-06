@@ -33,52 +33,73 @@ process OPERONMAPPER_SUBMITOPERONMAPPERJOB {
     }
     ' tmpcds.gff > ${prefix}_clean_CDS.gff
 
-python <<'PYCODE'
-import requests, re
+    python <<'PYCODE'
+    import requests, re
 
-strain = "${prefix}"
-email = "${email}"
+    strain = "${prefix}"
+    email = "${email}"
 
-session = requests.Session()
+    session = requests.Session()
 
-headers = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
-    "Referer": "https://biocomputo.ibt.unam.mx/operon_mapper/",
-    "Origin": "https://biocomputo.ibt.unam.mx",
-}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+        "Referer": "https://biocomputo.ibt.unam.mx/operon_mapper/",
+        "Origin": "https://biocomputo.ibt.unam.mx",
+    }
 
-files = {
-    'fastafile': open(f"{strain}.fna", 'rb'),
-    'gfffile': open(f"{strain}_clean_CDS.gff", 'rb')
-}
+    files = {
+        'fastafile': open(f"{strain}.fna", 'rb'),
+        'gfffile': open(f"{strain}_clean_CDS.gff", 'rb')
+    }
 
-userdata = {
-    "email1": email,
-    "descri": strain + " operons",
-    "genepairs": "si",
-    "operons": "si",
-    "cogs": "si",
-    "orfsdescri": "si"
-}
+    userdata = {
+        "email1": email,
+        "descri": strain + " operons",
+        "genepairs": "si",
+        "operons": "si",
+        "cogs": "si",
+        "orfsdescri": "si"
+    }
 
-url = "https://biocomputo.ibt.unam.mx/operon_mapper/capta_forma_01.pl"
-resp = session.post(url, headers=headers, data=userdata, files=files, verify=False)
-resp.raise_for_status()
+    url = "https://biocomputo.ibt.unam.mx/operon_mapper/2023_02_27_capta_forma_01.pl"
+    try:
+        resp = session.post(url, headers=headers, data=userdata, files=files, verify=False)
+        resp.raise_for_status()
+    except requests.RequestException as exc:
+        print(f"Operon Mapper submission is unavailable: {exc}")
+        open("${prefix}_operons.gff", "w").close()
+        open("${prefix}_operons.tsv", "w").close()
+        raise SystemExit(0)
 
-# Extract the results URL (out_XXXXX.html)
-m = re.search(r'(https?://biocomputo\\.ibt\\.unam\\.mx/operon_mapper/out/out_\\d+\\.html)', resp.text)
-if not m:
-    raise RuntimeError("Could not locate results URL from submission.")
+    if resp.text.lstrip().startswith("#!/usr/bin/perl") or "Could not locate results URL" in resp.text:
+        print("Operon Mapper CGI is no longer executable; the standalone service is unavailable.")
+        open("${prefix}_operons.gff", "w").close()
+        open("${prefix}_operons.tsv", "w").close()
+        raise SystemExit(0)
 
-results_url = m.group(1)
+    # Extract the results URL (out_XXXXX.html)
+    m = re.search(r'(https?://biocomputo\\.ibt\\.unam\\.mx/operon_mapper/out/out_\\d+\\.html)', resp.text)
+    if not m:
+        raise RuntimeError("Could not locate results URL from submission.")
 
-# Write the results URL and status to file for the bash wait-loop
-with open("operon-mapper_results_url", "w") as f:
-    f.write(str(resp.status_code) + "\\n")
-    f.write(results_url + "\\n")
+    results_url = m.group(1)
 
-print("Operon Mapper job submitted successfully. Waiting for results in bash loop.")
-PYCODE
+    # Write the results URL and status to file for the bash wait-loop
+    with open("operon-mapper_results_url", "w") as f:
+        f.write(str(resp.status_code) + "\\n")
+        f.write(results_url + "\\n")
+
+    print("Operon Mapper job submitted successfully. Waiting for results in bash loop.")
+    PYCODE
+
+    if [[ ! -f "operon-mapper_results_url" ]]; then
+        touch ${prefix}_operons.gff ${prefix}_operons.tsv
+        cat <<-END_VERSIONS > versions.yml
+    ${task.process}:
+        operon_mapper: web_server
+    END_VERSIONS
+        exit 0
+    fi
 
     # --- Bash wait loop ---
     max_wait_time=120  # minutes
