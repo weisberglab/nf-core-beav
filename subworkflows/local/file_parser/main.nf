@@ -6,6 +6,7 @@ workflow fileParser{
 
     take:
     ch_input
+    beavsignal
 
     main:
     // Check if ch_input contains a directory of files rather than one file, or if it contains a comma-separated list
@@ -17,6 +18,20 @@ workflow fileParser{
 
     ch_input = channel.from(input_paths).map { f -> file(f) }
     
+    // make sure input files are readable and exist
+    // fix the following to make sure that the pipeline does not stop unless all files are missing or unreadable, but rather just skip the missing/unreadable files and continue with the rest of the files
+    ch_input = ch_input.filter { f ->
+        if (!f.exists()) {
+            log.error("Input file does not exist: ${f}")
+            return false
+        }
+        if (!f.canRead()) {
+            log.error("Input file is not readable: ${f}")
+            return false
+        }
+        return true
+    }
+
     ch_files = ch_input.flatMap { input ->
         def input_file = input.toFile()
         if (input_file.isDirectory()) {
@@ -129,13 +144,13 @@ workflow fileParser{
 
     ch_to_generate = checked_ch 
                         .map{ meta, f, state -> 
-                            if (state == false) {
+                            if (state == true) {
                                 log.warn("File potentially already annotated with Bakta: ${f}. Skipping Bakta annotation for this file. If this is incorrect, please rerun the pipeline with the parameter --force_bakta_annotation")
                             }
                             tuple(meta, f, state)
                         }
     
-    generatedfiles      = GENERATE_GENBANK_FILES(ch_to_generate)
+    generatedfiles      = GENERATE_GENBANK_FILES(ch_to_generate, beavsignal)
 
     if (!params.force_bakta_annotation){
         ch_meta_needsbakta  = generatedfiles.fnaB

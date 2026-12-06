@@ -23,6 +23,8 @@ include { COMBINE_ANNOTATIONS                } from '../../../modules/local/comb
 include { CIRCOS_CIRCOS                      } from '../../../modules/local/circos/circos/main.nf'
 include { IDENTIFY_VGRG_CLUSTERS             } from '../../../modules/local/vgrgclusters/identify/main.nf'
 include { MOBSUITE_RECON                     } from '../../../modules/nf-core/mobsuite/recon/main.nf'
+include { MMSETUP                            } from '../../../modules/local/microbemod/mmsetup/main.nf'
+include { MICROBEMOD                         } from '../../../modules/local/microbemod/microbemod/main.nf'
 
 workflow ANNOTATEBACTERIALASSEMBLY{
 
@@ -43,18 +45,20 @@ workflow ANNOTATEBACTERIALASSEMBLY{
     ch_filecount
 
     main:
-    combined_ch = ch_meta_gbff
+    combined_ch = ch_meta_gbff // tuple([id: sample_id, single_end], /path/to/file )
     combined_ch = combined_ch.mix(ch_meta_faa)
     combined_ch = combined_ch.mix(ch_meta_ffn)
 
     if (!params.skip_bakta) {
+
+        def db_path = params.bakta_db ?: "${params.beav_dir}/databases/bakta/db_bakta"
+
+        ch_bakta_db = file(db_path).exists() ? channel.value(file(db_path)) : ch_bakta_db_dl.map { db, _m -> db }.first()
+
         // Run BAKTA
         bakta_out = BAKTA_BAKTA(
             ch_bakta_input,
-            params.bakta_db ? ch_bakta_input.map{ _f -> file(params.bakta_db)} 
-                : file("${params.beav_dir}/databases/bakta_db").exists() 
-                ? ch_bakta_input.map{ _f -> file("${params.beav_dir}/databases/bakta_db")} 
-                : ch_bakta_db_dl.combine(ch_bakta_input).map{ _db, _meta, _f -> file("${params.beav_dir}/databases/bakta_db")},
+            ch_bakta_db,
             [],
             [],
             [],
@@ -76,6 +80,11 @@ workflow ANNOTATEBACTERIALASSEMBLY{
         ch_bakta_meta_ffn   = channel.empty()
         ch_bakta_tiger_tuple = channel.empty()  
     }
+
+    // Keep generated or Bakta annotation files available to the combiner.
+    combined_ch = combined_ch.mix(ch_bakta_meta_gbff)
+    combined_ch = combined_ch.mix(ch_bakta_meta_faa)
+    combined_ch = combined_ch.mix(ch_bakta_meta_ffn)
 
     /*
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -101,8 +110,8 @@ workflow ANNOTATEBACTERIALASSEMBLY{
 
         macsyresults = MACSYFINDER_MACSYFINDER(
             ch_meta_faa.mix(ch_bakta_meta_faa),
-            file("${params.beav_dir}/models/macsy-finder-models/TXSScan/metadata.yml").exists() 
-                ? channel.fromPath("${params.beav_dir}/models/macsy-finder-models").combine(ch_filecount).map{ d, _m, _f -> d } 
+            file("${params.beav_dir}/models/macsyfinder/macsy-finder-models/TXSScan/metadata.yml").exists() 
+                ? channel.fromPath("${params.beav_dir}/models/macsyfinder/macsy-finder-models").combine(ch_filecount).map{ d, _m, _f -> d } 
                 : mf_db.combine(ch_filecount).map{ db, _m, _f -> db }
         )
 
@@ -116,8 +125,8 @@ workflow ANNOTATEBACTERIALASSEMBLY{
     if(!params.skip_defensefinder){
         defenseout = DEFENSEFINDER_DEFENSEFINDER(
             ch_meta_faa.mix(ch_bakta_meta_faa),
-            file("${params.beav_dir}/models/defense-finder-models/defense-finder-models/metadata.yml").exists() 
-                ? channel.fromPath("${params.beav_dir}/models/defense-finder-models").combine(ch_filecount).map{ d, _m, _f -> d } 
+            file("${params.beav_dir}/models/defensefinder/models/defense-finder-models/metadata.yml").exists() 
+                ? channel.fromPath("${params.beav_dir}/models/defensefinder/models").combine(ch_filecount).map{ d, _m, _f -> d } 
                 : df_db.combine(ch_filecount).map{ db, _m, _f -> db }
         )
         
@@ -134,7 +143,8 @@ workflow ANNOTATEBACTERIALASSEMBLY{
             ch_meta_gbff.mix(ch_bakta_meta_gbff),
             params.antismash_db 
                 ? ch_filecount.map{ _f -> file(params.antismash_db) } 
-                : file("${params.beav_dir}/databases/antismash_db").exists() ? ch_filecount.map{ _f -> file("${params.beav_dir}/databases/antismash_db") } 
+                : file("${params.beav_dir}/databases/as/antismash_db").exists() 
+                ? ch_filecount.map{ _f -> file("${params.beav_dir}/databases/as/antismash_db") } 
                 : ch_antismash_db_dl.combine(ch_filecount).map{ db, _m, _f -> db},
             []
         )
@@ -156,7 +166,9 @@ workflow ANNOTATEBACTERIALASSEMBLY{
         // Join gff to fna with basename
         ch_fna_gff = channel.empty()
         ch_fna_gff = ch_fna_gff.mix(ch_meta_fna, ch_meta_gff).groupTuple()
+            .map{ meta, files -> tuple(meta + [_vgrg_annotation_source: 'input'], files) }
         ch_b_fna_gff = ch_bakta_meta_gff.mix(ch_bakta_meta_fna).groupTuple()
+            .map{ meta, files -> tuple(meta + [_vgrg_annotation_source: 'bakta'], files) }
         ch_operonmapper_input = ch_fna_gff.mix(ch_b_fna_gff)
 
         operonmapperout = OPERONMAPPER_SUBMITOPERONMAPPERJOB(
@@ -165,15 +177,26 @@ workflow ANNOTATEBACTERIALASSEMBLY{
         )
 
         ch_operons = operonmapperout.tsv
-        ch_vgrg_input = ch_operons.mix(ch_meta_faa, ch_meta_gff).groupTuple()
+        ch_vgrg_input = ch_operons.mix(
+            ch_meta_faa.map{ meta, faa -> tuple(meta + [_vgrg_annotation_source: 'input'], faa) },
+            ch_meta_gff.map{ meta, gff -> tuple(meta + [_vgrg_annotation_source: 'input'], gff) },
+            ch_bakta_meta_faa.map{ meta, faa -> tuple(meta + [_vgrg_annotation_source: 'bakta'], faa) },
+            ch_bakta_meta_gff.map{ meta, gff -> tuple(meta + [_vgrg_annotation_source: 'bakta'], gff) }
+        ).groupTuple()
 
         vgrgout = IDENTIFY_VGRG_CLUSTERS(
             ch_vgrg_input,
-            ch_vgrg_input.map{ _f -> file("${params.beav_dir}/models/vgrgmodels/TIGR01646.1.hmm") },
-            ch_vgrg_input.map{ _f -> file("${params.beav_dir}/models/vgrgmodels/TIGR03361.1.hmm") }
+            ch_vgrg_input.map{ _f -> file("${params.beav_dir}/mainDB/models/vgrgmodels/TIGR01646.1.hmm") },
+            ch_vgrg_input.map{ _f -> file("${params.beav_dir}/mainDB/models/vgrgmodels/TIGR03361.1.hmm") }
             )
 
-        combined_ch = combined_ch.mix(vgrgout.clist)
+        combined_ch = combined_ch.mix(
+            vgrgout.clist.map{ meta, clist ->
+                def output_meta = new LinkedHashMap(meta)
+                output_meta.remove('_vgrg_annotation_source')
+                tuple(output_meta, clist)
+            }
+        )
 
     } else {
         println "Operon email not provided. Skipping operon mapper."
@@ -186,9 +209,9 @@ workflow ANNOTATEBACTERIALASSEMBLY{
 
         gapmindout = GAPMIND_GAPMIND(
             ch_meta_faa.mix(ch_bakta_meta_faa),
-            file("${params.beav_dir}/databases/PaperBLAST_db/tmp/path.aa/curated.faa").exists() 
-                        ? ch_filecount.map{ _f -> file("${params.beav_dir}/databases/PaperBLAST_db") } 
-                        : gap_db.combine(ch_filecount).map{ env, _m, _file -> env},
+            file("${params.beav_dir}/databases/gapmind/PaperBLAST_db/README.md").exists() 
+                        ? ch_filecount.map{ _f -> file("${params.beav_dir}/databases/gapmind/PaperBLAST_db") } 
+                        : gap_db.combine(ch_filecount).map{ env, _m, _file -> env}
         )
 
         combined_ch = combined_ch.mix(gapmindout.gaptab)
@@ -204,13 +227,13 @@ workflow ANNOTATEBACTERIALASSEMBLY{
         ch_tDNA_rightborder = []
         ch_overdrive        = []
         if (params.agrobacterium || params.agro){
-            ch_tDNA_leftborder  = channel.fromPath("${params.beav_dir}/models/agromodels/T-DNA_leftborder.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
-            ch_tDNA_rightborder = channel.fromPath("${params.beav_dir}/models/agromodels/T-DNA_rightborder.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
-            ch_overdrive        = channel.fromPath("${params.beav_dir}/models/agromodels/overdrive.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
+            ch_tDNA_leftborder  = channel.fromPath("${params.beav_dir}/mainDB/models/agromodels/T-DNA_leftborder.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
+            ch_tDNA_rightborder = channel.fromPath("${params.beav_dir}/mainDB/models/agromodels/T-DNA_rightborder.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
+            ch_overdrive        = channel.fromPath("${params.beav_dir}/mainDB/models/agromodels/overdrive.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
         }
 
-        ch_nodbox = channel.fromPath("${params.beav_dir}/models/agromodels/nodbox.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
-        ch_ttsbox = channel.fromPath("${params.beav_dir}/models/agromodels/ttsbox.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
+        ch_nodbox = channel.fromPath("${params.beav_dir}/mainDB/models/agromodels/nodbox.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
+        ch_ttsbox = channel.fromPath("${params.beav_dir}/mainDB/models/agromodels/ttsbox.hmm").combine(ch_filecount).map{ t, _m, _f -> t }
 
 
         hmmerout = HMMER_NHMMER(
@@ -246,8 +269,8 @@ workflow ANNOTATEBACTERIALASSEMBLY{
     //
     if (!params.skip_blastn){
         // Populate input channels
-        ch_oriT = channel.fromPath("${params.beav_dir}/oriT_db.fna").combine(ch_filecount).map{ t, _m, _f -> t }
-        ch_dif  = channel.fromPath("${params.beav_dir}/dif_db.fna").combine(ch_filecount).map{ t, _m, _f -> t }
+        ch_oriT = channel.fromPath("${params.beav_dir}/mainDB/oriT_db.fna").combine(ch_filecount).map{ t, _m, _f -> t }
+        ch_dif  = channel.fromPath("${params.beav_dir}/mainDB/dif_db.fna").combine(ch_filecount).map{ t, _m, _f -> t }
         ch_blastn_false = channel.of(false).combine(ch_filecount).map{ falsity, _meta, _file -> falsity }
 
         blout = BLAST_BLASTN(
@@ -301,16 +324,16 @@ workflow ANNOTATEBACTERIALASSEMBLY{
     // LOCAL MODULE: TIGER              || ICEs
     //
     if(params.tiger_blast_db && !params.skip_tiger){
-        
-        ch_tiger_dir = file("${params.beav_dir}/TIGER-TIGER2.1").exists() 
-                            ? channel.fromPath("${params.beav_dir}/TIGER-TIGER2.1").combine(ch_filecount).map{ db, _m, _file -> db } 
-                            : t_db.combine(ch_filecount).map { _db, _m, _f -> file("${params.beav_dir}/TIGER-TIGER2.1")}
-        ch_tiger_blast_db = channel.fromPath("${params.tiger_blast_db}").combine(ch_filecount).map{ db, _m, _file -> db }
+        if (!file("${params.tiger_blast_db}").exists()) {
+            error("TIGER reference database does not exist: ${params.tiger_blast_db}. Set --tiger_blast_db to an existing reference FASTA/database file, or use --skip_tiger.")
+        }
 
         tigerout = TIGER_TIGER( 
             ch_tiger_tuple.mix(ch_bakta_tiger_tuple),
-            ch_tiger_dir,
-            ch_tiger_blast_db
+            file("${params.beav_dir}/tiger/TIGER-TIGER2.1/README.md").exists() 
+                            ? channel.fromPath("${params.beav_dir}/tiger").combine(ch_filecount).map{ db, _m, _file -> db } 
+                            : t_db.combine(ch_filecount).map { _db, _m, _f -> file("${params.beav_dir}/tiger")},
+            channel.fromPath("${params.tiger_blast_db}").combine(ch_filecount).map{ db, _m, _file -> db }
         )
 
         combined_ch = combined_ch.mix(tigerout.table)
@@ -340,6 +363,28 @@ workflow ANNOTATEBACTERIALASSEMBLY{
         combined_ch = combined_ch.mix(phispyout.coordinates)
     }
 
+    //
+    // GITHUB MODULE: MICROBEMOD        || Methylation Data
+    //
+    if(!params.skip_microbemod){
+        // MicrobeMod github repository
+
+        ch_microbemoddb = channel.empty()
+
+        if ( !file("${params.beav_dir}/microbemod/MicrobeMod/build/lib/MicrobeMod/db/restriction_metadata.csv").exists() ) {
+            microbedb = MMSETUP()
+            ch_microbemoddb = microbedb.repo
+        }
+
+        mout = MICROBEMOD(
+            ch_meta_gbff, 
+            file("${params.beav_dir}/microbemod/MicrobeMod/build/lib/MicrobeMod/db/restriction_metadata.csv").exists() 
+                ? channel.fromPath("${params.beav_dir}/microbemod/MicrobeMod").combine(ch_filecount).map{ db, _m, _fc -> db }
+                : ch_microbemoddb.combine(ch_filecount).map{ db, _m, _fc -> db }
+        )
+        combined_ch = combined_ch.mix(mout.microbeout)
+    }
+
     /*
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
         AGROBACTERIUM SPECIFIC PIPELINE
@@ -350,7 +395,7 @@ workflow ANNOTATEBACTERIALASSEMBLY{
         //
         // NF-CORE MODULE: fastANI      || Whole-genome Average Nucleotide Identity
         //
-        ch_refs = channel.fromPath("${params.beav_dir}/agrobacterium_taxa/*.fna").combine(ch_filecount).map{ r, _m, _f -> tuple([id: "references", single_end: false], r) }
+        ch_refs = channel.fromPath("${params.beav_dir}/mainDB/agrobacterium_taxa/*.fna").combine(ch_filecount).map{ r, _m, _f -> tuple([id: "references", single_end: false], r) }
         fastaniout = FASTANI(
             ch_meta_fna.mix(ch_bakta_meta_fna),    // query genomes
             ch_refs,  // reference genomes
@@ -363,7 +408,7 @@ workflow ANNOTATEBACTERIALASSEMBLY{
         //
         // LOCAL MODULE: IDENTIFY TI RI PLASMIDS
         //
-        ch_oncgs = channel.fromPath("${params.beav_dir}/oncogenic_plasmids").combine(ch_filecount).map{ o, _m, _f -> o }
+        ch_oncgs = channel.fromPath("${params.beav_dir}/mainDB/oncogenic_plasmids").combine(ch_filecount).map{ o, _m, _f -> o }
         tiriout = IDENTIFY_TI_RI_PLASMIDS(
             ch_meta_fna.mix(ch_bakta_meta_fna),
             ch_oncgs

@@ -28,18 +28,21 @@ workflow BEAV {
     ch_versions = channel.empty()
 
     // Check the models, databases, and other dependencies
-    precheck            = preCheckInstall(channel.fromPath("${params.beav_dir}"))
+    def beavDir = file(params.beav_dir).toAbsolutePath().normalize()
+    def beavParent = beavDir.parent ?: beavDir
+    precheck            = preCheckInstall(channel.value(tuple(beavDir.toString(), beavParent.toString())))
     ch_bakta_db_dl      = precheck.ch_bakta_db_dl
     ch_antismash_db_dl  = precheck.ch_antismash_db_dl
     df_db               = precheck.df_db
     mf_db               = precheck.mf_db
     gap_db              = precheck.gap_db
     t_db                = precheck.t_db
+    forcewait_signal    = precheck.peripherals_signal
 
     //
     // Parse input to separate into genbank and fasta files
     //
-    ch_parsed       = fileParser(ch_input)
+    ch_parsed       = fileParser(ch_input, forcewait_signal)
     ch_bakta_input  = ch_parsed.ch_meta_needsbakta
     ch_meta_gbff    = ch_parsed.ch_meta_genbank
     ch_meta_fasta   = ch_parsed.ch_meta_fasta
@@ -49,6 +52,8 @@ workflow BEAV {
     ch_tiger_tuple  = channel.empty()
     ch_tiger_tuple  = ch_tiger_tuple.mix(ch_meta_fasta, ch_meta_gff, ch_meta_faa).groupTuple().map{ meta, files -> tuple(meta, files[0], files[1], files[2]) }
     ch_filecount    = ch_parsed.ch_filecount
+
+    
 
     ANNOTATEBACTERIALASSEMBLY(
         ch_bakta_input,
