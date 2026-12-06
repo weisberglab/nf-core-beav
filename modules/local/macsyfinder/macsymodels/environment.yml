@@ -2,8 +2,8 @@ channels:
 - conda-forge
 - bioconda
 dependencies:
-- bioconda::macsyfinder=2.1.3
+- bioconda::macsyfinder=2.1.6
 - conda-forge::biopython=1.88
-- conda-forge::pandas=1.4.3
-- conda-forge::python=3.10.0
+- conda-forge::pandas=2.1.1
+- conda-forge::python=3.12.0
 - conda-forge::requests=2.34.2
