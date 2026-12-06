@@ -4,6 +4,9 @@ process ANTISMASH_ANTISMASHDOWNLOADDATABASES {
     conda "${moduleDir}/environment.yml"
     container "quay.io/nf-core/antismash:8.0.1--pyhdfd78af_0"
 
+    input:
+    val(signal)
+
     output:
     path "antismash_db", emit: database
     tuple val("${task.process}"), val('antismash'), eval("antismash --version | sed 's/antiSMASH //;s/-.*//g'"), emit: versions_antismash, topic: versions
