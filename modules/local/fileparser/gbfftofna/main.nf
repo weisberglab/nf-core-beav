@@ -15,13 +15,13 @@ process CONVERT_GBFF_TO_FNA{
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
     """
-python - <<'PYCODE'
+    python - <<'PYCODE'
 
-from Bio import SeqIO
+    from Bio import SeqIO
 
-SeqIO.convert("${gbff}", "genbank", "${gbff}.fna", "fasta")
+    SeqIO.convert("${gbff}", "genbank", "${gbff}.fna", "fasta")
 
-PYCODE
+    PYCODE
     """
 
     stub:

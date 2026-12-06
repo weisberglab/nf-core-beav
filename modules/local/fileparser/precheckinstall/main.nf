@@ -1,51 +1,97 @@
-process PRECHECK_INSTALL{
-    publishDir "${params.beav_dir}", mode: 'copy'
+process CHECK_BEAVDB_VERSION {
+    cache false
+    tag 'BEAV_DB_VERSION'
+    label 'process_low'
 
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
-        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/d1/d1c10eb0e3654df8319ee582a6942f20a8b16c135b8662da53372f14ab57a79e/data'
-        : 'community.wave.seqera.io/library/git:2.56.0--fe46a1319dd3d7e5'}"
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/9f/9f775d2fb86a98a1734a6ad57032d90bcb34764f962355e310419610cb81c75a/data'
+        : 'community.wave.seqera.io/library/git_pip_xargs:f99afc36686ff455'}"
+    containerOptions {
+        workflow.containerEngine in ['singularity', 'apptainer']
+            ? "-B ${beavParent}:${beavParent}"
+            : "-v ${beavParent}:${beavParent}"
+    }
 
     input:
-    path(local)
+    tuple val(beavDir), val(beavParent)
 
     output:
-    path("agrobacterium_taxa/")
-    path("bakta_custom_protein/")
-    path("databases/")
-    path("models/")
-    path("oncogenic_plasmids/")
-    path("dif_db.fna")
-    path("more_T-DNA_borders.fna")
-    path("oriT_db.fna")
-    path("tiger.patch2")
-    tuple val("${task.process}"), val('git'), eval("git -v 2>&1 | head -n 1"), emit: versions_git, topic: versions
+    tuple val(beavDir), val(beavParent), eval("cat remote_version.txt"), eval("cat local_state.txt"), emit: state
 
     script:
     """
-    set -e
+    set -euo pipefail
 
     GITHUB_REPO="https://github.com/weisberglab/beavDB.git"
+    REMOTE_VERSION=\$(git ls-remote "\$GITHUB_REPO" HEAD | awk '{print \$1}')
+    if [[ -z "\$REMOTE_VERSION" ]]; then
+        echo "FATAL: Could not retrieve beavDB remote version." >&2
+        exit 1
+    fi
 
-    rm -rf ${local}
+    if git -C "${beavDir}/mainDB" rev-parse --git-dir >/dev/null 2>&1; then
+        printf 'PRESENT\\n' > local_state.txt
+    else
+        printf 'MISSING\\n' > local_state.txt
+    fi
 
-    git clone --depth 1 \$GITHUB_REPO ${local}
-
-    mkdir -p ${local}/databases
-    mkdir -p ${local}/models/TXSS
-    mv ${local}/* .
+    printf '%s\\n' "\$REMOTE_VERSION" > remote_version.txt
     """
 
     stub:
     """
-    mkdir agrobacterium_taxa
-    mkdir bakta_custom_protein
-    mkdir databases
-    mkdir models
-    mkdir oncogenic_plasmids
-    touch dif_db.fna
-    touch more_T-DNA_borders.fna
-    touch oriT_db.fna
-    touch tiger.patch2
+    printf 'stub-version\\n' > remote_version.txt
+    printf 'MISSING\\n' > local_state.txt
+    """
+}
+
+process PRECHECK_INSTALL {
+    tag "BEAV_DB"
+    conda "${moduleDir}/environment.yml"
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/9f/9f775d2fb86a98a1734a6ad57032d90bcb34764f962355e310419610cb81c75a/data'
+        : 'community.wave.seqera.io/library/git_pip_xargs:f99afc36686ff455'}"
+    containerOptions {
+        workflow.containerEngine in ['singularity', 'apptainer']
+            ? "-B ${beavParent}:${beavParent}"
+            : "-v ${beavParent}:${beavParent}"
+    }
+
+    input:
+    tuple val(beavDir), val(beavParent), val(remoteVersion), val(localState)
+
+    output:
+    path("mainDB/"), emit: signal
+    tuple val("${task.process}"), val('git'), eval("git -v 2>&1 | head -n 1"), emit: versions_git, topic: versions
+
+    script:
+    """
+    set -euo pipefail
+
+    GITHUB_REPO="https://github.com/weisberglab/beavDB.git"
+    mkdir -p "${beavDir}"
+
+    if ! git -C "${beavDir}/mainDB" rev-parse --git-dir >/dev/null 2>&1; then
+        echo "beavDB repository missing; installing"
+        git clone --no-checkout "\$GITHUB_REPO" "${beavDir}/mainDB"
+    fi
+
+    LOCAL_VERSION=\$(git -C "${beavDir}/mainDB" rev-parse HEAD)
+    if [[ "\$LOCAL_VERSION" != "${remoteVersion}" ]]; then
+        echo "beavDB version differs; updating to ${remoteVersion}"
+        git -C "${beavDir}/mainDB" fetch --depth 1 origin "${remoteVersion}"
+        git -C "${beavDir}/mainDB" checkout --force --detach "${remoteVersion}"
+        git -C "${beavDir}/mainDB" reset --hard "${remoteVersion}"
+    else
+        echo "beavDB is current at ${remoteVersion}"
+    fi
+
+    cp -a "${beavDir}/mainDB" mainDB
+    """
+
+    stub:
+    """
+    mkdir -p "mainDB"
     """
 }
