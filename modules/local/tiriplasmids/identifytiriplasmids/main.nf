@@ -39,6 +39,7 @@ process IDENTIFY_TI_RI_PLASMIDS{
     """
 
     stub:
+    prefix   = task.ext.prefix ?: "${meta.id}" ?: "stub_IDENTIFY_TI_RI_PLASMIDS"
     """
     touch ${prefix}.oncogenic_plasmid_final.out
     touch ${prefix}.oncogenic_plasmid_final.out.contiglist
