@@ -9,13 +9,13 @@ process OPERONMAPPER_SUBMITOPERONMAPPERJOB {
         : 'community.wave.seqera.io/library/curl_requests:5a09b2f2f4607180'}"
 
     input:
-    tuple val(meta), path('*')
+    tuple val(meta), path(fna), path(gff)
     val email
 
     output:
     tuple val(meta), path("${prefix}_operons.gff"), emit: gff, optional: true
     tuple val(meta), path("${prefix}_operons.tsv"), emit: tsv, optional: true
-    path "versions.yml"                             , emit: versions
+    tuple val("${task.process}"), val('operonmapper'), eval("echo 'web server'"), topic: versions, emit: versions_operonmapper
 
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
@@ -94,10 +94,6 @@ process OPERONMAPPER_SUBMITOPERONMAPPERJOB {
 
     if [[ ! -f "operon-mapper_results_url" ]]; then
         touch ${prefix}_operons.gff ${prefix}_operons.tsv
-        cat <<-END_VERSIONS > versions.yml
-    ${task.process}:
-        operon_mapper: web_server
-    END_VERSIONS
         exit 0
     fi
 
@@ -139,21 +135,15 @@ process OPERONMAPPER_SUBMITOPERONMAPPERJOB {
             fi
         fi
     done
-
-    cat <<-END_VERSIONS > versions.yml
-    ${task.process}:
-        operon_mapper: web_server
-    END_VERSIONS
     """
 
     stub:
+    def args = task.ext.args ?: ''
+    prefix = task.ext.prefix ?: "${meta.id}" ?: "stub_OPERONMAPPER"
     """
+    echo $args
+
     touch ${prefix}_operons.gff
     touch ${prefix}_operons.tsv
-
-    cat <<-END_VERSIONS > versions.yml
-    ${task.process}:
-        operon_mapper: web_server
-    END_VERSIONS
     """
 }
