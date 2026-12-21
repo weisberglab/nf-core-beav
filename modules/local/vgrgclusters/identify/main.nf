@@ -73,7 +73,11 @@ process IDENTIFY_VGRG_CLUSTERS{
     """
 
     stub:
+    def args = task.ext.args ?: ''
+    prefix = task.ext.prefix ?: "${meta.id}" ?: "stub_VGRG"
     """
+    echo $args
+
     touch ${prefix}_T6SS_vgrG_cluster_list.out
     """
 }
