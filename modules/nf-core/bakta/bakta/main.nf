@@ -27,7 +27,6 @@ process BAKTA_BAKTA {
     tuple val(meta), path("${prefix}.tsv"), emit: tsv
     tuple val(meta), path("${prefix}.txt"), emit: txt
     tuple val(meta), path("${prefix}.json"), emit: json
-    tuple val(meta), path("${prefix}.fna"), path("${prefix}.gff3"), path("${prefix}.faa"), emit: tiger
     tuple val("${task.process}"), val('bakta'), eval("bakta --version 2>&1 | sed 's/.*bakta //'"), emit: versions_bakta, topic: versions
 
     when:

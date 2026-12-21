@@ -6,7 +6,6 @@ process BLAST_BLASTN {
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/0c/0c86cbb145786bf5c24ea7fb13448da5f7d5cd124fd4403c1da5bc8fc60c2588/data':
         'oras://community.wave.seqera.io/library/bedtools_blast:e4f7c8c6d31f67f9' }"
-    // ""
     
     input:
     tuple val(meta) , path(fasta)
@@ -18,7 +17,7 @@ process BLAST_BLASTN {
 
     output:
     tuple val(meta), path("${prefix}_oriT.txt"), path("${prefix}_difSites.txt"), emit: out
-    path "versions.yml"                                                        , emit: versions
+    tuple val("${task.process}"), val("blastn"), eval("blastn -version 2>&1 | sed 's/^.*blastn: //; s/ .*\$//'"), topic: versions, emit: versions_blastn
 
     when:
     task.ext.when == null || task.ext.when
@@ -61,21 +60,12 @@ process BLAST_BLASTN {
         ${taxids_cmd} \\
         ${args} \\
         -out ${prefix}_difSites.txt \\
-
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        blast: \$(blastn -version 2>&1 | sed 's/^.*blastn: //; s/ .*\$//')
-    END_VERSIONS
     """
 
     stub:
+    prefix = task.ext.prefix ?: "${meta.id}" ?: "stub_BLAST_BLASTN"
     """
     touch ${prefix}_oriT.txt
     touch ${prefix}_difSites.txt
-
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        blast: \$(blastn -version 2>&1 | sed 's/^.*blastn: //; s/ .*\$//')
-    END_VERSIONS
     """
 }
