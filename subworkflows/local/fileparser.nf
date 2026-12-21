@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-include { GENERATE_GENBANK_FILES } from '../../../modules/local/fileparser/generategenbankfiles/main.nf'
+include { GENERATE_GENBANK_FILES } from '../../modules/local/fileparser/generategenbankfiles/main.nf'
 
 workflow fileParser{
 
@@ -135,7 +135,7 @@ workflow fileParser{
             line.contains('Bakta')
         }
 
-        if (bakta_annotated) {
+        if (bakta_annotated || workflow.stubRun) {
             tuple(meta, f, true)
         } else {
             tuple(meta, f, false)
@@ -144,7 +144,7 @@ workflow fileParser{
 
     ch_to_generate = checked_ch 
                         .map{ meta, f, state -> 
-                            if (state == true) {
+                            if (state == true && !params.suppress_bakta_warning) {
                                 log.warn("File potentially already annotated with Bakta: ${f}. Skipping Bakta annotation for this file. If this is incorrect, please rerun the pipeline with the parameter --force_bakta_annotation")
                             }
                             tuple(meta, f, state)
