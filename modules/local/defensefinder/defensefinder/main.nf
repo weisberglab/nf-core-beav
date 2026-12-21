@@ -13,7 +13,7 @@ process DEFENSEFINDER_DEFENSEFINDER {
 
     output:
     tuple val(meta), path("${prefix}_defense_finder_genes.tsv"), emit: tsv, optional: true
-    tuple val("${task.process}"), val('defensefinder'), eval("defense-finder --version 2>&1 | head -n 1"), topic: versions, emit: versions_defensefinder
+    tuple val("${task.process}"), val('defensefinder'), eval("defense-finder version"), topic: versions, emit: versions_defensefinder
 
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
@@ -42,6 +42,7 @@ process DEFENSEFINDER_DEFENSEFINDER {
     """
 
     stub:
+    prefix   = task.ext.prefix ?: "${meta.id}" ?: "stub_DEFENSEFINDER_DEFENSEFINDER"
     """
     touch ${prefix}_defense_finder_genes.tsv
     """

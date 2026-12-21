@@ -20,6 +20,8 @@ process BEDTOOLS {
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
     """
+    echo $args
+
     # OriT regions
     touch ${prefix}_oriT.table
     touch oriT_hits.stranded
@@ -113,6 +115,7 @@ process BEDTOOLS {
     """
 
     stub:
+    prefix = task.ext.prefix ?: "${meta.id}" ?: "stub_BEDTOOLS"
     def args = task.ext.args ?: ''
     """
     echo $args

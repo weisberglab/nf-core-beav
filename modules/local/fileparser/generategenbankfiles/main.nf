@@ -135,13 +135,20 @@ process GENERATE_GENBANK_FILES{
     """
 
     stub:
+    prefix   = task.ext.prefix ?: "${meta.id}" ?: "stub_GENERATE_GENBANK_FILES"
     """
-    touch ${prefix}.gbk
-    touch ${prefix}.gbff
-    touch ${prefix}.fna
-    touch ${prefix}.faa
-    touch ${prefix}.gff3
-    touch ${prefix}.ffn
-    touch ${prefix}_B.fna
+    if [[ "${params.skip_bakta}" == "true" ]]; then
+        touch ${prefix}.fna
+        touch ${prefix}.gbk 
+        touch ${prefix}.gbff
+        touch ${prefix}.faa
+        touch ${prefix}.gff3
+        touch ${prefix}.ffn
+    else
+        # make only _B.fna file to prevent file duplication in stub runs
+        touch ${prefix}_B.fna
+        # remove gbff symlink to prevent it from being passed
+        rm -f ${prefix}.gbff
+    fi
     """
 }

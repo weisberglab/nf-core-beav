@@ -15,12 +15,13 @@ process CIRCOS_CIRCOS {
     path("${prefix}.circos.pdf"), emit: pdf
     path("${prefix}.oncogenes.pdf"), emit: oncpdf, optional: true
     path("${prefix}.oncogenes.png"), emit: oncpng, optional: true
-    tuple val("${task.process}"), val("circos"), eval('circos -version 2>&1 | head -n 1'), topic: versions, emit: versions_circos
+    tuple val("${task.process}"), val("pycirclize"), eval('python -c "import pycirclize; print(pycirclize.__version__)"'), topic: versions, emit: versions_circos
 
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
     def args = task.ext.args ?: ''
     """
+    echo $args
     python - <<'PYCODE'
 
     # Dictionaries to define gene of interest in Ti Plasmid
@@ -232,14 +233,8 @@ process CIRCOS_CIRCOS {
                         continue
 
                     gene_type = feature.qualifiers.get("m_genetype", [""])[0]
-                    if gene_type == "MT":
-                        beav_track.genomic_features([feature], fc="dodgerblue")
-                    elif gene_type == "RE":
+                    if gene_type in ("MT", "RE", "SP", "IIG"):
                         beav_track.genomic_features([feature], fc="crimson")
-                    elif gene_type == "SP":
-                        beav_track.genomic_features([feature], fc="mediumpurple")
-                    elif gene_type == "IIG":
-                        beav_track.genomic_features([feature], fc="darkgoldenrod")
 
                 elif feature.type == "mobile_element":
                         if 'mobile_element_type' in feature.qualifiers.keys():
@@ -321,6 +316,7 @@ process CIRCOS_CIRCOS {
         circos.text("CDS +strand", r=93, color="dimgrey", **text_common_kws)
         circos.text("CDS -strand", r=87, color="dimgrey", **text_common_kws)
         circos.text("Beav", r=82, color="dimgrey", **text_common_kws)
+        circos.text("Secretion Systems", r=78, color="dimgrey", **text_common_kws)
         circos.text("repABC", r=74, color="dimgrey", **text_common_kws)
         circos.text("RNA", r=68, color="dimgrey", **text_common_kws)
         circos.text("GC skew", r=63, color="dimgrey", **text_common_kws)
@@ -333,11 +329,9 @@ process CIRCOS_CIRCOS {
                 Line2D([], [], color="slateblue", label="T6SS", marker='_', ls='None'),
                 Patch(color="royalblue", label="Prophages"),
                 Patch(color="turquoise", label="ICEs"),
-                Patch(color="forestgreen", label="Metabolite Clusters"),
-                Patch(color="dodgerblue", label="Methyltransferases"),
-                Patch(color="crimson", label="Restriction Enzymes"),
-                Patch(color="mediumpurple", label="Specificity Proteins"),
-                Patch(color="darkgoldenrod", label="Type IIG Enzymes"),
+
+                Patch(color="crimson", label="Methylation Systems"),
+
                 Line2D([], [], color="olive", label="Positive GC Skew", marker="^", ms=6, ls="None"),
                 Line2D([], [], color="purple", label="Negative GC Skew", marker="v", ms=6, ls="None"),
                 Line2D([], [], color="yellowgreen", label="rRNA", marker="_", ms=6, ls="None"),
@@ -601,7 +595,11 @@ process CIRCOS_CIRCOS {
     """
 
     stub:
+    def args = task.ext.args ?: ''
+    prefix = task.ext.prefix ?: "${meta.id}" ?: "stub_CIRCOS"
     """
+    echo $args
+
     touch ${prefix}.circos.png
     touch ${prefix}.circos.pdf
     touch ${prefix}.oncogenes.pdf

@@ -25,8 +25,8 @@ process HMMER_NHMMER {
     tuple val("${task.process}"), val('nhmmer'), eval("nhmmer -h | grep -o '^# HMMER [0-9.]*' | sed 's/^# HMMER *//'"), emit: versions_nhmmer, topic: versions
 
     script:
-    def args       = task.ext.args   ?: ''
-    prefix         = task.ext.prefix ?: "${meta.id}"
+    def args = task.ext.args ?: ''
+    prefix = task.ext.prefix ?: "${meta.id}"
     """
     nhmmer \\
         $args \\
@@ -96,6 +96,7 @@ process HMMER_NHMMER {
     """
 
     stub:
+    prefix = task.ext.prefix ?: "${meta.id}" ?: "stub_HMMER_NHMMER"
     """
     touch ${prefix}.nhmmer.all.tsv
     touch ${prefix}.nodbox.tbl

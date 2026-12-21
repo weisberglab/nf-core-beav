@@ -87,6 +87,7 @@ process FUZZNUC_MAIN_ELEMENTS{
     """
 
     stub:
+    prefix   = task.ext.prefix ?: "${meta.id}" ?: "stub_FUZZNUC_MAIN_ELEMENTS"
     """
 	touch ${prefix}.combined.tsv
 	touch ${prefix}.hrp_box.out

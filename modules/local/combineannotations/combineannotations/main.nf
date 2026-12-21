@@ -19,8 +19,11 @@ process COMBINE_ANNOTATIONS{
     tuple val("${task.process}"), val('biopython'), eval("python -c 'import Bio; print(Bio.__version__)'"), emit: versions_biopython, topic: versions
 
     script:
+    def args = task.ext.args ?: ''
     prefix   = task.ext.prefix ?: "${meta.id}"
     """
+    echo $args
+
     if [[ ! -f "${prefix}.faa" || ! -f "${prefix}.ffn" ]]; then
         echo "ERROR: Missing required annotation inputs ${prefix}.faa and/or ${prefix}.ffn" >&2
         exit 1
@@ -328,6 +331,18 @@ process COMBINE_ANNOTATIONS{
                     if md["homolog_motif"]:
                         feature.qualifiers["methylation_motif"] = [md["homolog_motif"]]
 
+                    microbemod_qualifiers = {
+                        "methylation_system_type": "system_type",
+                        "methylation_hmm": "hmm",
+                        "methylation_evalue": "evalue",
+                        "methylation_rebase_homolog": "rebase_homolog",
+                        "methylation_homolog_identity": "homolog_identity",
+                        "methylation_homolog_methylation": "homolog_methylation"
+                    }
+                    for qualifier, field in microbemod_qualifiers.items():
+                        if md[field]:
+                            feature.qualifiers[qualifier] = [md[field]]
+
                     gene_type = md["gene_type"]
                     feature.qualifiers["m_genetype"] = [gene_type]
 
@@ -561,7 +576,11 @@ process COMBINE_ANNOTATIONS{
     """
     
     stub:
+    def args = task.ext.args ?: ''
+    prefix = task.ext.prefix ?: "${meta.id}" ?: "stub_COMBINEANNOTATIONS"
     """
+    echo $args
+
     touch ${prefix}_final.gbk
     touch ${prefix}_final.faa
     touch ${prefix}_final.ffn

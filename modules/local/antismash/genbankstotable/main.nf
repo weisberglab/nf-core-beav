@@ -186,6 +186,7 @@ process ANTISMASH_GENBANKS_TO_TABLE{
     """
 
     stub:
+    prefix   = task.ext.prefix ?: "${meta.id}" ?: "stub_ANTISMASH_GENBANKS_TO_TABLE"
     """
     touch ${prefix}_antismash_final.tsv
     touch ${prefix}_antismash_final.tsv.beav.subset

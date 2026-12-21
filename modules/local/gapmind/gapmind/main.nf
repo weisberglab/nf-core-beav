@@ -1,6 +1,7 @@
 process GAPMIND_GAPMIND{
     tag "${meta.id}"
     label 'process_medium'
+    label 'error_retry' // GapMind rarely randomly fails, even when conditions are the exact same
 
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
@@ -189,7 +190,10 @@ process GAPMIND_GAPMIND{
     """
 
     stub:
+    prefix   = task.ext.prefix ?: "${meta.id}" ?: "stub_GAPMIND_GAPMIND"
+    def args = task.ext.args ?: ''
     """
+    echo $args
     touch ${meta.id}_combined_GapMind_results.tab    
     """
 
