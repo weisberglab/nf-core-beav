@@ -2,6 +2,9 @@ process TIGER_TIGER {
     tag "${meta.id}"
     label 'process_medium'
 
+    // I think this is STILL faster than copying the Pfam-A.hmm database per instance(unless large # of inputs, and lots of processing power)
+    maxForks 1
+
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
         ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/e2/e218e1f97b10be5bf054fc8d8793eb3fe8061a1cac7626a12d7c0cf989765a90/data'
@@ -11,30 +14,33 @@ process TIGER_TIGER {
     tuple val(meta), path(fna), path(gff3), path(faa)
     path(tigerdb)
     path(blastdb)
+    path(pfamA)
 
     output:
     tuple val(meta), path("${prefix}_TIGER2_final.table.out") , emit: table
-    tuple val("${task.process}"), val('tiger'), eval("perl tiger_task/TIGER-TIGER2.1/bin/tiger.pl -version 2>&1 | head -n 1"), emit: versions_tiger, topic: versions
+    tuple val("${task.process}"), val('tiger'), eval("perl ${tigerdb}/TIGER-TIGER2.1/bin/tiger.pl -version 2>&1 | head -n 1"), emit: versions_tiger, topic: versions
 
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
     def args = task.ext.args ?: ''
     """
-    pfam_source="${tigerdb}/Pfam-A.hmm"
-    if [[ ! -f "\$pfam_source" ]]; then
-        pfam_source="${tigerdb}/TIGER-TIGER2.1/db/Pfam-A.hmm"
-    fi
+    # https://github.com/sandialabs/TIGER has many bugs that are patched out in the TIGER_CLONETIGER module.
+    # However, there are still many issues, the main one being that TIGER messes with the directory it runs in,
+    # my current fix is to just copy the tree to each working directory. I am unfamiliar with Perl and will not
+    # be attempting to fix TIGER itself anytime soon, so please let https://github.com/weisberglab at OSU know 
+    # if you want to have a shot at it.
 
-    if [[ ! -f "\$pfam_source" ]]; then
-        echo "Pfam-A.hmm is missing from ${tigerdb}; install the TIGER database before running TIGER." >&2
-        exit 1
-    fi
+    # In addition, the Pfam-A database that it requires is the largest(~1GB) and takes forever to copy, so I set
+    # the maxForks to 1 for right now and just move it between shared and work directories.
 
-    # Give each task a private TIGER tree; the shared database remains read-only.
+    # private TIGER tree
     mkdir -p tiger_task/TIGER-TIGER2.1
     cp -a "${tigerdb}/TIGER-TIGER2.1/." tiger_task/TIGER-TIGER2.1/
-    rm -f tiger_task/TIGER-TIGER2.1/db/Pfam-A.hmm
-    ln -s "\$(realpath "\$pfam_source")" tiger_task/TIGER-TIGER2.1/db/Pfam-A.hmm
+
+    # REALLY SLOW. symlink wont work :(
+    # cp Pfam-A(placeholder) tiger_task/TIGER-TIGER2.1/db/Pfam-A.hmm
+
+    mv "${tigerdb}/Pfam-A.hmm" ./tiger_task/TIGER-TIGER2.1/db
 
     if [[ -f "${prefix}.gff" ]]; then
         cp ${prefix}.gff ${prefix}.gff3
@@ -156,10 +162,15 @@ process TIGER_TIGER {
 
     echo "Printing final table:"
     cat ${prefix}_TIGER2_final.table.out
+
+    mv ./tiger_task/TIGER-TIGER2.1/db/Pfam-A.hmm "${tigerdb}"
     """
 
     stub:
+    prefix   = task.ext.prefix ?: "${meta.id}" ?: "stub_TIGER_TIGER"
+    def args = task.ext.args ?: ''
     """
+    echo $args
     touch ${prefix}_TIGER2_final.table.out
     """
 }

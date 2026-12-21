@@ -1,5 +1,5 @@
 process TIGER_CLONETIGER{
-    
+
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
         ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/0e/0ef0f5d4869698ace59dd7fec970ceb94c4f8751bb87eccafd29ca0883abbf52/data'
@@ -22,27 +22,28 @@ process TIGER_CLONETIGER{
         tar xzf TIGER2.1.tar.gz --exclude 'TIGER-TIGER2.1/db/Pfam-A.hmm' --exclude 'TIGER-TIGER2.1/bin/aragorn1.2*' --exclude 'TIGER-TIGER2.1/bin/aragorn1.1' --exclude 'TIGER-TIGER2.1/bin/hmmsearch' --exclude 'TIGER-TIGER2.1/bin/pfscan'
         gcc -O3 -ffast-math -finline-functions -o TIGER-TIGER2.1/bin/aragorn1.1 TIGER-TIGER2.1/bin/aragorn1.1.6.c
         rm -f TIGER2.1.tar.gz
+
+        # patch for many broken perl commands
+        patch -p0 --batch < ${patch}
+
+        shopt -s globstar nullglob
+        for file in TIGER-TIGER2.1/bin/*.pl; do
+            if [ -f "\$file" ]; then
+                sed -i.bak -E 's/&>\\s*([^\\s]+)/> \\1/g' "\$file"
+                echo "\$file"
+            fi
+        done
+        chmod +x TIGER-TIGER2.1/bin/*pl
     fi
 
-    # specific Pfam-A release
+    # Pfam-A missing
     if [[ ! -f "${params.beav_dir}/tiger/Pfam-A.hmm" ]]; then
         echo "Missing Pfam-A.hmm database. This may take some time to download. Please do not move the file from ${params.beav_dir}/tiger/Pfam-A.hmm after it is published. This is to prevent redownload of itself in case TIGER2.1 needs to redownload."
-        curl -sSLO "https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam25.0/Pfam-A.hmm.gz"
+        curl -LO "https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam25.0/Pfam-A.hmm.gz"
         gunzip "Pfam-A.hmm.gz"
         rm -f "Pfam-A.hmm.gz"
+        chmod +rwx Pfam-A.hmm
     fi
-
-    # patch for many broken perl commands
-    patch -p0 --batch < ${patch}
-
-    shopt -s globstar nullglob
-    for file in TIGER-TIGER2.1/bin/*.pl; do
-        if [ -f "\$file" ]; then
-            sed -i.bak -E 's/&>\\s*([^\\s]+)/> \\1/g' "\$file"
-            echo "\$file"
-        fi
-    done
-    chmod +x TIGER-TIGER2.1/bin/*pl
     """
 
     stub:
