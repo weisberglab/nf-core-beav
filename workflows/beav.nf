@@ -5,13 +5,15 @@
 */
 
 
-include { preCheckInstall              } from '../subworkflows/local/precheckinstall/main.nf'
+include { preCheckInstall              } from '../subworkflows/local/precheckinstall.nf'
 
 include { softwareVersionsToYAML        } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { methodsDescriptionText        } from '../subworkflows/local/utils_nfcore_beav_pipeline'
-include { fileParser                    } from '../subworkflows/local/file_parser'
+include { fileParser                    } from '../subworkflows/local/fileparser.nf'
 
-include { ANNOTATEBACTERIALASSEMBLY     } from '../subworkflows/local/annotatebacterialassembly/main.nf'
+include { annotateBacterialAssembly     } from '../subworkflows/local/annotatebacterialassembly.nf'
+
+include { collectVersions               } from 'plugin/nf-core-utils'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -53,9 +55,7 @@ workflow BEAV {
     ch_tiger_tuple  = ch_tiger_tuple.mix(ch_meta_fasta, ch_meta_gff, ch_meta_faa).groupTuple().map{ meta, files -> tuple(meta, files[0], files[1], files[2]) }
     ch_filecount    = ch_parsed.ch_filecount
 
-    
-
-    ANNOTATEBACTERIALASSEMBLY(
+    annotateBacterialAssembly(
         ch_bakta_input,
         ch_bakta_db_dl,
         ch_meta_gbff,
@@ -75,13 +75,15 @@ workflow BEAV {
     //
     // Collate and save software versions
     //
-    softwareVersionsToYAML(ch_versions)
+    ch_collated_versions = channel.topic('versions')
+        .toList() // not .collect(), which flattens the tuples
+        .map { versions -> collectVersions(versions) }
         .collectFile(
             storeDir: "${params.outdir}/pipeline_info",
-            name: 'nf_core_'  +  'beav_software_'  + 'versions.yml',
+            name: 'nf_core_beav_software_versions.yml',
             sort: true,
             newLine: true
-        ).set { ch_collated_versions }
+        )
 
     emit:
     versions       = ch_collated_versions                 // channel: [ path(versions.yml) ]
