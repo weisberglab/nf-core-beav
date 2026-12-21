@@ -18,6 +18,12 @@
 include { BEAV  } from './workflows/beav'
 include { PIPELINE_INITIALISATION } from './subworkflows/local/utils_nfcore_beav_pipeline'
 include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_beav_pipeline'
+
+// fix nextflow type checker error
+params {
+    hook_url: String?
+}
+
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     NAMED WORKFLOWS FOR PIPELINE
