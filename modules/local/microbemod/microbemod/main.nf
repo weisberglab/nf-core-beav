@@ -3,9 +3,9 @@ process MICROBEMOD {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/0b/0beae4f638723b34be6cc88992f568bee9146153963482c3ed5d3c607836f6da/data':
-        'community.wave.seqera.io/library/blast_cath-tools_hmmer_prodigal_pruned:0cdaff76d13cf723' }"
+    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container 
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/13/13a5eaa00ee7d5f765c3dc67476e8eb9ae7a6316a51b13ca69a717b6430e9eab/data'
+        : 'community.wave.seqera.io/library/blast_cath-tools_hmmer_prodigal_pruned:555e4b48d12d829f' }"
 
     input:
     tuple val(meta), path(gbff)
@@ -21,7 +21,6 @@ process MICROBEMOD {
     """
     export PATH="./MicrobeMod/.python_packages/bin:\$PATH"
     export PYTHONPATH="./MicrobeMod/.python_packages"
-    echo \$PATH
 
     # skip gene calling by doing -g for genbank instead of -f for fasta
     python "${db}/bin/MicrobeMod" annotate_rm -g "${gbff}" -d "${prefix}_mm_out" -t ${task.cpus} ${args}
@@ -29,10 +28,11 @@ process MICROBEMOD {
 
     stub:
     def args = task.ext.args ?: ''
-    prefix = task.ext.prefix ?: "${meta.id}"
+    prefix = task.ext.prefix ?: "${meta.id}" ?: "stub_MICROBEMOD"
     """
     echo $args
     
-    mkdir ${prefix}_out/
+    mkdir ${prefix}_mm_out/
+    touch ${prefix}_mm_out/${prefix}.rm.genes.tsv
     """
 }

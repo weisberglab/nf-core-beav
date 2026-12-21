@@ -14,6 +14,8 @@ process MMSETUP {
     script:
     def args = task.ext.args ?: ''
     """
+    echo $args
+
     # Install
     git clone --branch v1.5.1 https://github.com/cultivarium/MicrobeMod.git
     cd MicrobeMod/MicrobeMod/
@@ -34,6 +36,8 @@ process MMSETUP {
     stub:
     def args = task.ext.args ?: ''
     """
+    echo $args
+
     mkdir MicrobeMod
     """
 }
