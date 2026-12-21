@@ -13,7 +13,7 @@ process MACSYFINDER_MACSYFINDER {
 
     output:
     tuple val(meta), path("${prefix}_best_solution.tsv"), emit: tsv, optional: true
-    path "versions.yml"                             , emit: versions
+    tuple val("${task.process}"), val('macsyfinder'), eval("macsyfinder --version 2>&1 | grep -oP 'MacSyFinder \\K[0-9.]+'"), topic: versions, emit: versions_macsyfinder
 
     script:
     prefix   = task.ext.prefix ?: "${meta.id}"
@@ -31,33 +31,17 @@ process MACSYFINDER_MACSYFINDER {
         cat macsyfinder.log >&2
         if grep -Eqi 'You reach the maximum number of request per hour to github|API rate limit exceeded' macsyfinder.log; then
             echo "WARNING: Ignoring MacSyFinder GitHub rate-limit failure for ${meta.id}; no MacSyFinder result will be emitted." >&2
-            cat <<-END_VERSIONS > versions.yml
-    ${task.process}:
-        macsyfinder: \$(macsyfinder --version 2>&1 | head -n 1)
-        macsydata: \$(macsydata --version 2>&1 | head -n 1)
-    END_VERSIONS
             exit 0
         fi
         exit \$status
     fi
 
     mv ./results/best_solution.tsv ${prefix}_best_solution.tsv
-
-    cat <<-END_VERSIONS > versions.yml
-    ${task.process}:
-        macsyfinder: \$(macsyfinder --version 2>&1 | head -n 1)
-        macsydata: \$(macsydata --version 2>&1 | head -n 1)
-    END_VERSIONS
     """
 
     stub:
+    prefix   = task.ext.prefix ?: "${meta.id}" ?: "stub_MACSYFINDER_MACSYFINDER"
     """
     touch ${prefix}_best_solution.tsv
-
-    cat <<-END_VERSIONS > versions.yml
-    ${task.process}:
-        macsyfinder: \$(macsyfinder --version 2>&1 | head -n 1)
-        macsydata: \$(macsydata --version 2>&1 | head -n 1)
-    END_VERSIONS
     """
 }

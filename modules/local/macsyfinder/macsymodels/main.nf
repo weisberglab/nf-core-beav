@@ -24,7 +24,7 @@ process MACSYFINDER_MODELS{
         status=\$?
         cat macsydata-install.log >&2
         if grep -Eqi 'You reach the maximum number of request per hour to github|API rate limit exceeded' macsydata-install.log; then
-            echo "WARNING: MacSyFinder model download was rate-limited by GitHub; skipping MacSyFinder for this run." >&2
+            echo "WARNING: MacSyFinder model download was rate-limited by GitHub; skipping MacSyFinder for this run."
             rm -rf macsy-finder-models
             exit 0
         fi
