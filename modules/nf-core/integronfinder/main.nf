@@ -26,18 +26,14 @@ process INTEGRONFINDER {
 
     script:
     def args                = task.ext.args ?: ''
-    def is_compressed_fasta = fasta.getName().endsWith(".gz") ? true : false
-    def fasta_name          = fasta.getName().replace(".gz", "")
+    // def is_compressed_fasta = fasta.getName().endsWith(".gz") ? true : false
+    // def fasta_name          = fasta.getName().replace(".gz", "")
 
     """
-    if [ "$is_compressed_fasta" == "true" ]; then
-        gzip -c -d $fasta > $fasta_name
-    fi
-
     integron_finder \\
         $args \\
         --cpu $task.cpus \\
-        $fasta_name
+        $fasta
     """
 
     stub:
