@@ -15,7 +15,8 @@ process COMBINE_ANNOTATIONS{
     tuple val(meta), path("${prefix}_final.gbk"), emit: finalgbk
     tuple val(meta), path("${prefix}_final.faa"), emit: finalfaa
     tuple val(meta), path("${prefix}_final.ffn"), emit: finalffn
-    tuple val(meta), path("${prefix}_annotation_summary.html"), emit: summary
+    tuple val(meta), path("${prefix}_annotation_list.html"), emit: annotations
+    tuple val(meta), path("${prefix}_beav_summary.tsv"), emit: summary
     tuple val("${task.process}"), val('biopython'), eval("python -c 'import Bio; print(Bio.__version__)'"), emit: versions_biopython, topic: versions
 
     script:
@@ -119,12 +120,12 @@ process COMBINE_ANNOTATIONS{
     ffn_path = f"${prefix}_final.ffn"
 
     #read in annotation tables as dictionary
-    locus_dict = {}
+    macsy_dict = {}
     if os.path.isfile(macsyfinder_path) == True:
         with open (f"{macsyfinder_path}", "r") as f:
             for line in f:
                 (key,values) = line.split()
-                locus_dict[key] = values 
+                macsy_dict[key] = values 
 
     plasmid_contigs = set()
     if os.path.isfile(mobsuite_path):
@@ -140,15 +141,15 @@ process COMBINE_ANNOTATIONS{
                 if mol_type == "plasmid":
                     plasmid_contigs.add(contig)
 
-    oriT = {}
+    oriT_dict = {}
     if os.path.isfile(oriT_path) == True:
         with open (f"{oriT_path}", "r") as ori_table:
             for line in ori_table:
                 contig,annot,start,end,strand,reference = line.strip().split('\\t')
-                if contig in oriT:
-                    oriT[contig].append((contig,annot,start,end,strand,reference))
+                if contig in oriT_dict:
+                    oriT_dict[contig].append((contig,annot,start,end,strand,reference))
                 else:
-                    oriT[contig] = [(contig,annot,start,end,strand,reference)]
+                    oriT_dict[contig] = [(contig,annot,start,end,strand,reference)]
 
     defense_dict = {}
     if os.path.isfile(defensefinder_path) == True:
@@ -171,25 +172,25 @@ process COMBINE_ANNOTATIONS{
                 (key,values) = line.rstrip().split("\\t")
                 operon_dict[key] = values
 
-    hmmdb = {}
+    hmmdb_dict = {}
     if os.path.isfile(hmmdb_path) == True:
         with open(f"{hmmdb_path}", 'r') as hmmtable_file:
             for l in hmmtable_file:
                 replicon,start,end,annot,strand = l.strip('\\n').split('\\t')
-                if replicon in hmmdb:
-                    hmmdb[replicon].append((replicon,start,end,annot,strand))
+                if replicon in hmmdb_dict:
+                    hmmdb_dict[replicon].append((replicon,start,end,annot,strand))
                 else:
-                    hmmdb[replicon]=[(replicon,start,end,annot,strand)]
+                    hmmdb_dict[replicon]=[(replicon,start,end,annot,strand)]
 
-    phispy = {}
+    phispy_dict = {}
     if os.path.isfile(phispy_path) == True:     
         with open (f"{phispy_path}", 'r') as prophage_file:
             for l in prophage_file:
                 replicon,start,end,annot,category = l.strip().split('\\t')
-                if replicon in phispy:
-                    phispy[replicon].append((start,end,annot,category))
+                if replicon in phispy_dict:
+                    phispy_dict[replicon].append((start,end,annot,category))
                 else:
-                    phispy[replicon] = [(start,end,annot,category)] 
+                    phispy_dict[replicon] = [(start,end,annot,category)] 
 
     antismash_dict = {}
     if os.path.isfile(antismash_path) == True:
@@ -212,7 +213,7 @@ process COMBINE_ANNOTATIONS{
                 else:
                     tiger_dict[replicon] = [(start,end,annot)]
 
-    integron = {}
+    integron_dict = {}
     if os.path.isfile(integron_path) == True:                
         with open(integron_path, 'r') as file:
             for l in file:
@@ -224,9 +225,9 @@ process COMBINE_ANNOTATIONS{
 
                 replicon, element, start, end, strand, complete = cols
 
-                if replicon not in integron:
-                    integron[replicon] = []
-                integron[replicon].append((element, start, end, strand, complete))
+                if replicon not in integron_dict:
+                    integron_dict[replicon] = []
+                integron_dict[replicon].append((element, start, end, strand, complete))
 
     integron_gene = {}
     if os.path.isfile(integron_gene_path) == True:
@@ -236,14 +237,14 @@ process COMBINE_ANNOTATIONS{
                 key = locus.strip()
                 integron_gene[key] = protein
     
-    methylation = {}
+    methylation_dict = {}
     if os.path.isfile(microbemod_path) == True:
         with open(microbemod_path, "r") as mf:
             reader = csv.DictReader(mf, delimiter="\\t")
 
             for row in reader:
                 locus_tag = row["Gene"].strip()
-                methylation[locus_tag] = {
+                methylation_dict[locus_tag] = {
                     "operon": row["Operon"].strip(),
                     "system_type": row["System Type"].strip(),
                     "gene_type": row["Gene type"].strip(),
@@ -264,11 +265,11 @@ process COMBINE_ANNOTATIONS{
         for feature in record.features:
             locus_tags = feature.qualifiers.get("locus_tag")
             if locus_tags is not None and feature.type == "CDS":
-                if locus_tags[0] in locus_dict:
+                if locus_tags[0] in macsy_dict:
                     if "note" in feature.qualifiers:
-                        feature.qualifiers["note"].append("MacSyFinder: " + locus_dict[locus_tags[0]])
+                        feature.qualifiers["note"].append("MacSyFinder: " + macsy_dict[locus_tags[0]])
                     else:
-                        feature.qualifiers["note"] = ["MacSyFinder: " + locus_dict[locus_tags[0]]]                
+                        feature.qualifiers["note"] = ["MacSyFinder: " + macsy_dict[locus_tags[0]]]                
 
                 if locus_tags[0] in defense_dict:
                     if "note" in feature.qualifiers:
@@ -319,8 +320,8 @@ process COMBINE_ANNOTATIONS{
                 if locus_tags[0] in operon_dict:
                     feature.qualifiers["operon"] = operon_dict[locus_tags[0]]
 
-                if locus_tags[0] in methylation:
-                    md = methylation[locus_tags[0]]
+                if locus_tags[0] in methylation_dict:
+                    md = methylation_dict[locus_tags[0]]
                     feature.qualifiers["m_genetype"] = [md["gene_type"]]
                     feature.qualifiers["m_conf"] = [md["confidence"]]
                     feature.qualifiers["methylation_operon"] = [md["operon"]]
@@ -358,18 +359,18 @@ process COMBINE_ANNOTATIONS{
             )
             record.features.append(plasmid_feat)
 
-        if record.id in oriT:
-            for oriT_annot in oriT[record.id]:
+        if record.id in oriT_dict:
+            for oriT_annot in oriT_dict[record.id]:
                 oriT_new_feat = SeqFeature((FeatureLocation(int(oriT_annot[2]), int(oriT_annot[3]), strand = int(oriT_annot[4]))), type="oriT", qualifiers = {"reference": [oriT_annot[5]], "inference" : "blastn"})
                 record.features.append(oriT_new_feat)
         
-        if record.id in hmmdb:
-            for current_border in hmmdb[record.id]:
+        if record.id in hmmdb_dict:
+            for current_border in hmmdb_dict[record.id]:
                 new_feat = SeqFeature((FeatureLocation(int(current_border[1]), int(current_border[2]), strand = int(current_border[4]))),type="misc_feature", qualifiers= {"note": [current_border[3]], "inference" : "BEAV"})
                 record.features.append(new_feat)
             
-        if record.id in integron:
-            for integrons in integron[record.id]:
+        if record.id in integron_dict:
+            for integrons in integron_dict[record.id]:
                 integron_newfeat = SeqFeature(FeatureLocation(int(integrons[1]), int(integrons[2])), type="misc_feature", qualifiers= {"note": [integrons[0]], "inference" : "MacSyFinder TXSS models"}, strand = int(integrons[3]))
                 integron_newfeat.qualifiers["note"].append("Integron Status: " +integrons[4])
                 record.features.append(integron_newfeat)
@@ -382,8 +383,8 @@ process COMBINE_ANNOTATIONS{
                     tiger_newfeat = SeqFeature(FeatureLocation(int(ice[0]),int(ice[1])), type="mobile_element", qualifiers={"mobile_element_type": "integrative element", "note": ice[2] , "inference" : "TIGER2"})
                 record.features.append(tiger_newfeat)
         for number in accession:
-            if number in phispy:
-                for phage in phispy[number]:
+            if number in phispy_dict:
+                for phage in phispy_dict[number]:
                     newfeat = SeqFeature(FeatureLocation(int(phage[0]),int(phage[1])), type="mobile_element", qualifiers={"mobile_element_type": "phage", "note": phage[2] + " " + phage[3] , "inference" : "PHISPY"})
                     record.features.append(newfeat)
         record.features.sort(key=lambda x: x.location.start,reverse=False)  
@@ -498,8 +499,9 @@ process COMBINE_ANNOTATIONS{
 
         return feature.type
 
-    # create an output HTML with a summary of the annotations
-    html_path = f"${prefix}_annotation_summary.html"
+    # create an output HTML and tsv with summaries of the annotations
+    html_path = f"${prefix}_annotation_list.html"
+    tsv_path = f"${prefix}_beav_summary.tsv"
 
     highlight_features = [
         "mobile_element", "CDS", "rep_origin", "oriT", "misc_feature"
@@ -571,6 +573,95 @@ process COMBINE_ANNOTATIONS{
 
     with open(f"{html_path}", "w") as f:
         f.write("\\n".join(html_lines))
+
+    tsv_header = [
+        "Tool Name",
+        "Target Annotation",
+        "Count"
+    ]
+    mobsuite_tsv = [
+        "Mobsuite",
+        "Plasmid Contig ID",
+        f"{len(plasmid_contigs)}"
+    ]
+    antismash_tsv = [
+        "AntiSMASH",
+        "Metabolite Clusters",
+        f"{len(antismash_dict)}"
+    ]
+    macsy_tsv = [
+        "MacSyFinder",
+        "Type X Secretion Systems",
+        f"{len(macsy_dict)}"
+    ]
+    defense_tsv = [
+        "DefenseFinder",
+        "Antimicrobial Defense Systems",
+        f"{len(defense_dict)}"
+    ]
+    tiger_tsv = [
+        "Tiger",
+        "Integrative and Conjugative Elements(ICEs)",
+        f"{len(tiger_dict)}"
+    ]
+    operon_tsv = [
+        "OperonMapper",
+        "Operon Prediction",
+        f"{len(operon_dict)}"
+    ]
+    oriT_tsv = [
+        "Blastn/Bedtools",
+        "Origin of Transfer",
+        f"{len(oriT_dict)}"
+    ]
+    gapmind_tsv = [
+        "GapMind",
+        "Amino Acid Biosynthesis Systems",
+        f"{len(gapmind_dict)}"
+    ]
+    phispy_tsv = [
+        "PhiSpy",
+        "Prophages(Bacteriophages)",
+        f"{len(phispy_dict)}"
+    ]
+    methylation_tsv = [
+        "MicrobeMod",
+        "Methylation/Restriction Modification Systems",
+        f"{len(methylation_dict)}"
+    ]
+    nhmmer_tsv = [
+        "nHMMer",
+        "Nitrogen Fixation Systems",
+        f"{len(hmmdb_dict)}"
+    ]
+    integron_tsv = [
+        "IntegronFinder",
+        "Integron Prediction",
+        f"{len(integron_dict)}"
+    ]
+
+    total_annotations = len(antismash_dict) + len(macsy_dict) + len(defense_dict) + len(tiger_dict) + len(operon_dict) + len(oriT_dict) + len(gapmind_dict) + len(phispy_dict) + len(methylation_dict) + len(hmmdb_dict) + len(integron_dict)
+
+    with open(f"{tsv_path}", "w") as f:
+        f.write("# BEAV Summary Report\\n")
+        f.write("# Workflow ID: ${workflow.runName}\\n")
+        f.write("# Execution Trace: ${params.trace_report_suffix}\\n")
+        f.write("# File: ${prefix}\\n")
+        f.write(f"# Annotation Count: {total_annotations}\\n")
+
+        f.write("\\t".join(tsv_header) + "\\n")
+        f.write("\\t".join(mobsuite_tsv) + "\\n")
+        f.write("\\t".join(antismash_tsv) + "\\n")
+        f.write("\\t".join(macsy_tsv) + "\\n")
+        f.write("\\t".join(defense_tsv) + "\\n")
+        f.write("\\t".join(tiger_tsv) + "\\n")
+        f.write("\\t".join(operon_tsv) + "\\n")
+        f.write("\\t".join(oriT_tsv) + "\\n")
+        f.write("\\t".join(gapmind_tsv) + "\\n")
+        f.write("\\t".join(phispy_tsv) + "\\n")
+        f.write("\\t".join(methylation_tsv) + "\\n")
+        f.write("\\t".join(nhmmer_tsv) + "\\n")
+        f.write("\\t".join(integron_tsv) + "\\n")
 
     PYCODE
     """
