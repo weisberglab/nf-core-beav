@@ -61,7 +61,7 @@ process OPERONMAPPER_SUBMITOPERONMAPPERJOB {
         "orfsdescri": "si"
     }
 
-    url = "https://biocomputo.ibt.unam.mx/operon_mapper/2023_02_27_capta_forma_01.pl"
+    url = "https://biocomputo.ibt.unam.mx/operon_mapper/index.cgi.html"
     try:
         resp = session.post(url, headers=headers, data=userdata, files=files, verify=False)
         resp.raise_for_status()
