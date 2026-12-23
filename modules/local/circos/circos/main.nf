@@ -329,9 +329,8 @@ process CIRCOS_CIRCOS {
                 Line2D([], [], color="slateblue", label="T6SS", marker='_', ls='None'),
                 Patch(color="royalblue", label="Prophages"),
                 Patch(color="turquoise", label="ICEs"),
-
+                Patch(color="forestgreen", label="Metabolite Clusters"),
                 Patch(color="crimson", label="Methylation Systems"),
-
                 Line2D([], [], color="olive", label="Positive GC Skew", marker="^", ms=6, ls="None"),
                 Line2D([], [], color="purple", label="Negative GC Skew", marker="v", ms=6, ls="None"),
                 Line2D([], [], color="yellowgreen", label="rRNA", marker="_", ms=6, ls="None"),
