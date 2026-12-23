@@ -161,6 +161,11 @@ workflow fileParser{
         ch_meta_gff    = generatedfiles.gff
     } else {
         ch_meta_needsbakta = ch_all_inputs
+        ch_meta_genbank = channel.empty()
+        ch_meta_fasta   = channel.empty()
+        ch_meta_faa     = channel.empty()
+        ch_meta_ffn     = channel.empty()
+        ch_meta_gff     = channel.empty()
     }
 
     ch_filecount = ch_meta_needsbakta.mix(ch_meta_genbank)
@@ -172,6 +177,6 @@ workflow fileParser{
     ch_meta_ffn
     ch_meta_gff
     ch_meta_genbank     // gbk and gbff files
-    ch_filecount        // helper channel to help create instance of static file per unique input file
+    ch_filecount        // helper channel to help create instance of many static files per unique input file
 
 }

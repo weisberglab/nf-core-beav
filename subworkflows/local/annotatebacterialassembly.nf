@@ -58,8 +58,11 @@ workflow annotateBacterialAssembly{
         // Run BAKTA
         bakta_out = BAKTA_BAKTA(
             ch_bakta_input,
-            ch_bakta_db,
-            [], [], [], []
+            ch_bakta_db.combine(ch_filecount).map{ db, _m, _f -> db },
+            [], 
+            [], 
+            [], 
+            []
         )
     
         // Define output channels
@@ -159,7 +162,7 @@ workflow annotateBacterialAssembly{
     //
     def emailPattern = ~/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
     def validEmail = (params.operon_email ?: '') ==~ emailPattern
-    if (params.operon_email == (false || 'false' || '')){
+    if (params.operon_email == ''){
         println "--params.operon_email not supplied, skipping operon and vgrg cluster annotation."
     } else if (!validEmail){
         println "Invalid email (${params.operon_email}) supplied by --params.operon_email, skipping operon and vgrg cluster annotation."
@@ -352,7 +355,7 @@ workflow annotateBacterialAssembly{
         }
 
         mout = MICROBEMOD(
-            ch_meta_gbff, 
+            ch_meta_gbff.mix(ch_bakta_meta_gbff), 
             file("${params.beav_dir}/microbemod/MicrobeMod/build/lib/MicrobeMod/db/restriction_metadata.csv").exists() 
                 ? channel.fromPath("${params.beav_dir}/microbemod/MicrobeMod").combine(ch_filecount).map{ db, _m, _fc -> db }
                 : ch_microbemoddb.combine(ch_filecount).map{ db, _m, _fc -> db }
