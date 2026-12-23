@@ -24,15 +24,9 @@ process MOBSUITE_RECON {
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
-    def is_compressed = fasta.getName().endsWith(".gz") ? true : false
-    def fasta_name = fasta.getName().replace(".gz", "")
     """
-    if [ "${is_compressed}" == "true" ]; then
-        gzip -c -d ${fasta} > ${fasta_name}
-    fi
-
     mob_recon \\
-        --infile ${fasta_name} \\
+        --infile ${fasta} \\
         ${args} \\
         --num_threads ${task.cpus} \\
         --outdir results \\
