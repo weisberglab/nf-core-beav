@@ -1,6 +1,6 @@
 process TIGER_TIGER {
     tag "${meta.id}"
-    label 'process_medium'
+    label 'process_high'
 
     // I think this is STILL faster than copying the Pfam-A.hmm database per instance(unless large # of inputs, and lots of processing power)
     maxForks 1

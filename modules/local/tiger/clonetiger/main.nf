@@ -10,7 +10,7 @@ process TIGER_CLONETIGER{
     val(signal)
 
     output:
-    path("TIGER-TIGER2.1"), emit: tiger
+    path("TIGER-TIGER2.1"), emit: tiger, optional: true
     path("Pfam-A.hmm"), emit: pfam, optional: true
     tuple val("${task.process}"), val('tiger'), eval("perl TIGER-TIGER2.1/bin/tiger.pl -version 2>&1 | head -n 1"), emit: versions_tiger, topic: versions
 
@@ -39,7 +39,7 @@ process TIGER_CLONETIGER{
     # Pfam-A missing
     if [[ ! -f "${params.beav_dir}/tiger/Pfam-A.hmm" ]]; then
         echo "Missing Pfam-A.hmm database. This may take some time to download. Please do not move the file from ${params.beav_dir}/tiger/Pfam-A.hmm after it is published. This is to prevent redownload of itself in case TIGER2.1 needs to redownload."
-        curl -LO "https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam25.0/Pfam-A.hmm.gz"
+        curl -L "https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam25.0/Pfam-A.hmm.gz" -o "Pfam-A.hmm.gz"
         gunzip "Pfam-A.hmm.gz"
         rm -f "Pfam-A.hmm.gz"
         chmod +rwx Pfam-A.hmm

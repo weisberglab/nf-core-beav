@@ -1,0 +1,15 @@
+name: tiger_tiger
+description: | 
+  TIGER annotates integrative and conjugative 
+  elements(ICEs) in bacterial genomes.
+keywords:
+  - ICE
+  - tiger
+  - islander
+  - bacteria
+  - perl
+  - bioinformatics
+  - tRNAscan-SE
+tools:
+  - tiger:
+      description: ""
