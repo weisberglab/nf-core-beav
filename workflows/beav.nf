@@ -27,8 +27,6 @@ workflow BEAV {
     ch_input // channel: input file or files from --input
 
     main:
-    ch_versions = channel.empty()
-
     // Check the models, databases, and other dependencies
     def beavDir = file(params.beav_dir).toAbsolutePath().normalize()
     def beavParent = beavDir.parent ?: beavDir
